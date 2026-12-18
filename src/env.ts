@@ -10,6 +10,8 @@ export interface Env {
   GARMIN_API_KEY: string;
   GITHUB_CLIENT_ID: string;
   GITHUB_CLIENT_SECRET: string;
+  /** Optional. Runna's calendar feed address, for get_runna_plan. Set as a secret. */
+  RUNNA_ICS_URL?: string;
 }
 
 /** What the OAuth provider stores in each grant and hands to the MCP handler. */
