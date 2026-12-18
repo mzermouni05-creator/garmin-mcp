@@ -2,6 +2,7 @@ import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { authHandler } from "./auth";
 import type { Env } from "./env";
 import { publicOrigin } from "./env";
+import { receiveHealth } from "./health";
 import { mcpHandler } from "./mcp";
 
 // The provider advertises the Worker's own address in its OAuth metadata. That address is the one
@@ -34,6 +35,8 @@ function getProvider(origin: string): OAuthProvider<Env> {
 
 export default {
   fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // Data from the iPhone Shortcut. Protected by its own key (HEALTH_KEY), not by OAuth.
+    if (new URL(request.url).pathname === "/health") return receiveHealth(request, env);
     return getProvider(publicOrigin(request, env)).fetch(request, env, ctx);
   },
 } satisfies ExportedHandler<Env>;

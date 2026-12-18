@@ -12,6 +12,8 @@ export interface Env {
   GITHUB_CLIENT_SECRET: string;
   /** Optional. Runna's calendar feed address, for get_runna_plan. Set as a secret. */
   RUNNA_ICS_URL?: string;
+  /** Optional. Lets the iPhone Shortcut send weight and nutrition to /health. At least 16 characters. Set as a secret. */
+  HEALTH_KEY?: string;
 }
 
 /** What the OAuth provider stores in each grant and hands to the MCP handler. */

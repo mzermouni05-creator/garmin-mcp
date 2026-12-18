@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Env, Props } from "./env";
 import { allowedLogin } from "./env";
 import { garminGet, GarminError, type Query } from "./garmin";
+import { registerHealth } from "./health";
 import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from "./ranges";
 import { registerRunna } from "./runna";
 
@@ -106,7 +107,7 @@ function buildServer(env: Env): McpServer {
   tool("get_spo2", "Blood oxygen (SpO2) for one day.", day,
     (a) => [`/wellness-service/wellness/daily/spo2acclimation/${a.date}`]);
 
-  tool("get_weight", "Weight and body-composition measurements in a date range.", range,
+  tool("get_weight", "Weights typed into Garmin Connect by hand (few). For the user's real weigh-ins use get_weight_and_nutrition.", range,
     (a) => [`/weight-service/weight/range/${a.startDate}/${a.endDate}`]);
 
   tool("get_vo2_max", "VO2 Max estimates per day.", range,
@@ -147,6 +148,7 @@ function buildServer(env: Env): McpServer {
     () => ["/userprofile-service/userprofile/settings"]);
 
   registerRunna(server, env);
+  registerHealth(server, env);
 
   return server;
 }
