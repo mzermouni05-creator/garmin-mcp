@@ -177,7 +177,14 @@ export interface Day {
   expenditure?: number;
   /** Today isn't over, so its calories don't count yet. */
   partial?: true;
+  /** Calories were quick-added without macros, so protein, carbs and fat are too low this day. */
+  macrosIncomplete?: true;
 }
+
+/** In the owner's log, days with full macros match their calories within 5% and days with a quick add are at least 11% off. */
+const MACRO_GAP = 0.08;
+const macrosIncomplete = (kcal: number, protein = 0, carbs = 0, fat = 0) =>
+  kcal > 0 && Math.abs(kcal - (4 * protein + 4 * carbs + 9 * fat)) > MACRO_GAP * kcal;
 
 /**
  * Follows two hidden numbers day by day: real weight and daily expenditure (a Kalman filter).
@@ -237,6 +244,7 @@ export function analyse(log: Log, today: string): { days: Day[]; uncertainty?: n
       ...(kg !== undefined ? { kg } : {}),
       ...(started ? { trendKg: round(w, 2), expenditure: round(e) } : {}),
       ...(date === today ? { partial: true as const } : {}),
+      ...(kcal !== undefined && macrosIncomplete(kcal, log.protein[date], log.carbs[date], log.fat[date]) ? { macrosIncomplete: true as const } : {}),
     });
   }
   return { days, uncertainty: started ? round(Math.sqrt(pee)) : undefined };
@@ -255,6 +263,8 @@ export function registerHealth(server: McpServer, env: Env): void {
         "energy expenditure (total kcal burned per day) calculated by this server from intake and weight change. Use it for any question " +
         "about weight, eating, macros, calorie balance or expenditure. trendKg and expenditure are this server's own estimates, not " +
         "MacroFactor's figures, so say so when it matters. Days that are logged only in part pull expenditure down. " +
+        "On days marked macrosIncomplete the user quick-added calories without macros (eating out): trust their kcal, but never use their " +
+        "protein, carbs or fat. " +
         `Defaults to the last ${DEFAULT_DAYS} days.`,
       inputSchema: {
         startDate: date.optional().describe(`First day, inclusive (YYYY-MM-DD). Default: ${DEFAULT_DAYS} days up to endDate`),
@@ -275,8 +285,9 @@ export function registerHealth(server: McpServer, env: Env): void {
         const { days: all, uncertainty } = analyse(stored.log, today);
         const days = all.filter((d) => d.date >= startDate && d.date <= endDate);
         const complete = days.filter((d) => d.kcal && !d.partial);
-        const average = (k: "kcal" | "protein" | "carbs" | "fat") =>
-          complete.length ? round(complete.reduce((a, d) => a + (d[k] ?? 0), 0) / complete.length) : undefined;
+        const withMacros = complete.filter((d) => !d.macrosIncomplete);
+        const average = (k: "kcal" | "protein" | "carbs" | "fat", from: Day[]) =>
+          from.length ? round(from.reduce((a, d) => a + (d[k] ?? 0), 0) / from.length) : undefined;
         const trend = days.filter((d) => d.trendKg !== undefined);
         const [first, last] = [trend[0], trend.at(-1)];
         const span = first && last ? dayNumber(last.date) - dayNumber(first.date) : 0;
@@ -302,7 +313,17 @@ export function registerHealth(server: McpServer, env: Env): void {
                 last28Days: { loggedDays, weighIns },
               },
               range: { startDate, endDate },
-              averages: { completeLoggedDays: complete.length, kcal: average("kcal"), protein: average("protein"), carbs: average("carbs"), fat: average("fat") },
+              averages: {
+                completeLoggedDays: complete.length,
+                kcal: average("kcal", complete),
+                daysWithFullMacros: withMacros.length,
+                protein: average("protein", withMacros),
+                carbs: average("carbs", withMacros),
+                fat: average("fat", withMacros),
+                note:
+                  "kcal is averaged over all complete logged days, protein/carbs/fat only over days with full macros, so they need not add up. " +
+                  "Days marked macrosIncomplete have quick-added calories without macros (eating out): trust their kcal, ignore their protein, carbs and fat.",
+              },
               trendChangeKg: first && last && span ? round(last.trendKg! - first.trendKg!, 2) : undefined,
               trendPerWeekKg: first && last && span >= 7 ? round(((last.trendKg! - first.trendKg!) / span) * 7, 2) : undefined,
               days: reliable ? days : days.map(({ expenditure: _, ...d }) => d),
