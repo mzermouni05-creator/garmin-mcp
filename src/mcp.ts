@@ -5,6 +5,7 @@ import type { Env, Props } from "./env";
 import { allowedLogin } from "./env";
 import { garminGet, GarminError, type Query } from "./garmin";
 import { registerHealth } from "./health";
+import { registerLaps } from "./laps";
 import { chunkRange, daySpan, MAX_CHUNK_DAYS, MAX_RANGE_DAYS, mergeChunks } from "./ranges";
 import { registerRunna } from "./runna";
 
@@ -149,6 +150,7 @@ function buildServer(env: Env): McpServer {
 
   registerRunna(server, env);
   registerHealth(server, env);
+  registerLaps(server, env);
 
   return server;
 }

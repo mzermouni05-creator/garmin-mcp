@@ -73,3 +73,25 @@ export async function garminGet(env: Env, path: string, query: Query = {}): Prom
   const text = await res.text();
   return text ? JSON.parse(text) : null;
 }
+
+/** GET a Personal API path that returns a file, such as an activity's original FIT file (a ZIP), and return its bytes. */
+export async function garminGetBytes(env: Env, path: string, maxBytes: number): Promise<Uint8Array> {
+  const url = new URL(BASE_URL + path);
+  const accept = "application/zip, application/x-zip-compressed, application/octet-stream";
+
+  let token = await bearerToken(env);
+  let res = await fetch(url, { headers: { Accept: accept, Authorization: `Bearer ${token}` } });
+  if (res.status === 401) {
+    token = await bearerToken(env, true);
+    res = await fetch(url, { headers: { Accept: accept, Authorization: `Bearer ${token}` } });
+  }
+  if (!res.ok) {
+    const body = (await res.text()).slice(0, 300);
+    throw new GarminError(res.status, `Garmin API ${res.status} for ${url.pathname}: ${body}`);
+  }
+  if (Number(res.headers.get("Content-Length") ?? 0) > maxBytes) throw new GarminError(413, `The file for ${url.pathname} is too large to read.`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  if (!bytes.length) throw new GarminError(502, `Garmin returned an empty file for ${url.pathname}.`);
+  if (bytes.length > maxBytes) throw new GarminError(413, `The file for ${url.pathname} is too large to read.`);
+  return bytes;
+}
